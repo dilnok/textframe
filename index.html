@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Гена Панасин • https://www.behance.net/dilnok">
+  <title>TextFrame — Площадь текста на изображении</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main id="stage" class="empty">
+    <div id="hint">
+      <strong>Нажмите на холст, чтобы выбрать изображение</strong>
+      Перетащите файл сюда или вставьте изображение из буфера обмена <kbd>Ctrl+V</kbd>
+    </div>
+  </main>
+
+  <input type="file" multiple id="file" accept="image/*" hidden>
+
+  <div id="settings">
+    <button id="detect" disabled>Найти текст</button>
+    <label>
+      <input type="checkbox" role="switch" id="smooth" checked>
+      Сглаживание
+    </label>
+    <label>
+      <input type="checkbox" role="switch" id="sizes" checked>
+      Показать размеры
+    </label>
+  </div>
+
+  <nav>
+    <button id="openFile">Добавить картинки</button>
+    <button id="fit">Вписать</button>
+    <button id="zoom" title="Вернуть масштаб 100 %">100%</button>
+  </nav>
+
+  <!-- PP-OCRv3_mobile_det — https://huggingface.co/monkt/paddleocr-onnx/tree/main/detection/v3 -->
+  <script src="./model/pp-ocrv3.js"></script>
+  <script src="./runtime/ort.wasm.min.js"></script>
+  <script src="./runtime/loader.js"></script>
+  <script src="./runtime/wasm.js"></script>
+  <script src="./js/detector.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
+
