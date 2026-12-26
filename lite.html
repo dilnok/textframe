@@ -1,0 +1,309 @@
+<!doctype html>
+<!-- Гена Панасин • https://www.behance.net/dilnok -->
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Площадь текста на изображении</title>
+<style>
+*,*::before,*::after{corner-shape:superellipse(2)}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font:15px "Segoe UI",sans-serif;background:radial-gradient(#415062 1px,transparent 1px) 0 0/18px 18px,#202b3a}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;cursor:crosshair}
+#stage.pan{cursor:grab}
+#stage.dragging{cursor:grabbing}
+#stage.empty{cursor:pointer;display:grid;place-items:center}
+#hint{display:none;pointer-events:none;text-align:center;padding:18px;color:#c5cfdf;line-height:1.75}
+.empty #hint{display:block}
+#hint strong{display:block;font-size:clamp(18px,3vw,23px);color:white;margin-bottom:5px}
+kbd{font:600 14px "Segoe UI",sans-serif;color:white;background:#303e51;border:1px solid #53647a;padding:2px 7px;border-radius:6px}
+nav,#result{position:fixed;z-index:3;left:50%;transform:translateX(-50%);white-space:nowrap}
+nav{top:14px;left:14px;right:14px;transform:none;display:flex;gap:6px;pointer-events:none}
+nav button{pointer-events:auto}
+#openFile{order:1;margin-left:auto}
+button,#result{color:#fafafa;background:#303238f5;border:1px solid #ffffff24;box-shadow:0 2px 10px #0003;font:600 14px "Segoe UI",sans-serif;padding:10px 16px;border-radius:13px;font-variant-numeric:tabular-nums}
+button{cursor:pointer}
+button:hover:enabled{background:#494c55}
+button:disabled{color:#a7aab2;cursor:default}
+#zoom{min-width:76px}
+#result{bottom:16px;background:#fff;color:#181a20;font-size:22px;border-radius:22px;padding:10px 22px;pointer-events:none}
+@media(max-width:410px){button{padding:10px 7px;font-size:12px}#zoom{min-width:62px}nav{gap:4px;left:5px;right:5px}#result{font-size:16px;padding:10px 12px}}
+#photo,.box,i{position:absolute;pointer-events:none}
+#photo{background:white;box-shadow:0 6px 24px #0004}
+.box{outline:2px solid #00e3ff;box-shadow:inset 0 0 0 1px #1237;background:#00deff30;pointer-events:auto;cursor:move}
+.active{outline-color:#ffc342;background:#ffb80030;z-index:1}
+i{width:12px;height:12px;border:2px solid #152639;background:white;border-radius:3px;transform:translate(-50%,-50%);pointer-events:auto}
+i:after{content:"";position:absolute;inset:-4px}
+.pan .box,.pan i{pointer-events:none}
+
+
+#dimensions,.measure{pointer-events:none;white-space:nowrap;color:white;font:600 14px/20px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 3px #000,0 0 6px #000}
+#dimensions{position:fixed;top:24px;left:50%;transform:translateX(-50%);z-index:3}
+.measure{position:absolute;font-size:13px}
+#settings{position:fixed;top:68px;left:14px;z-index:3;display:grid;gap:8px;justify-items:start}
+#settings label{display:flex;align-items:center;gap:9px;padding:8px 11px;background:#303238f5;border:1px solid #ffffff24;color:#fafafa;border-radius:12px;box-shadow:0 2px 10px #0003;font:500 14px "Segoe UI",sans-serif;cursor:pointer;user-select:none}
+#settings input{appearance:none;cursor:pointer;width:30px;height:18px;border-radius:10px;margin:0;background:#68707c;padding:3px}
+#settings input:checked{background:#1387ce}
+#settings input:before{content:"";display:block;width:12px;height:12px;background:white;border-radius:50%}
+#settings input:checked:before{transform:translateX(12px)}
+@media(max-width:600px){
+ #dimensions{top:60px}
+ #settings{top:88px;left:5px;display:flex;gap:4px}
+ #settings label{font-size:12px;padding:6px;gap:5px}
+}
+</style>
+<div id="stage" class="empty">
+<div id="hint"><strong>Нажмите на холст, чтобы выбрать изображение</strong>Перетащите файл сюда или вставьте изображение из буфера обмена <kbd>Ctrl+V</kbd></div>
+<img id="photo" hidden alt="" draggable="false"><div id="overlay"></div>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="dimensions"></div>
+<div id="settings">
+<label><input type="checkbox" role="switch" id="smooth" checked>Сглаживание</label>
+<label><input type="checkbox" role="switch" id="sizes" checked>Показать размеры</label>
+</div>
+<nav><button id="openFile">Выбрать изображение</button>
+<button id="fit">Вписать</button>
+<button id="zoom" title="Вернуть масштаб 100 %">100%</button></nav>
+<output id="result" >Площадь выделений: <span id="percent">0,00 %</span></output>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const stage=$('stage'), photo=$('photo'), overlay=$('overlay');
+const clamp=(v,min,max)=>Math.max(min,Math.min(v,max));
+let W=0,H=0,s=1,x=0,y=0,boxes=[],active=-1,historyStack=[];
+let drag=null,pan=false,space=false,autoFit=true,request=0;
+
+// Координаты прямоугольников хранятся в пикселях исходного изображения.
+function unionArea(rects){
+  const edges=[...new Set(rects.flatMap(r=>[r.l,r.r]))].sort((a,b)=>a-b);
+  const sorted=rects.slice().sort((a,b)=>a.t-b.t);
+  let total=0;
+  for(let j=1;j<edges.length;j++){
+    const left=edges[j-1],right=edges[j];
+    let bottom=0;
+    for(const r of sorted){
+      if(r.l>=right || r.r<=left) continue;
+      total+=(right-left)*Math.max(0,r.b-Math.max(bottom,r.t));
+      bottom=Math.max(bottom,r.b);
+    }
+  }
+  return total;
+}
+function position(el,left,top,width,height){
+  Object.assign(el.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+}
+function render(){
+  stage.classList.toggle('pan',pan||space);
+  stage.classList.toggle('dragging',drag?.kind==='pan');
+  $('zoom').disabled=$('fit').disabled=!W;
+  $('percent').textContent=(W?100*unionArea(boxes)/(W*H):0).toFixed(2).replace('.',',')+' %';
+  $('zoom').textContent=+(100*s).toFixed(2)+'%';
+  position(photo,x,y,W*s,H*s);
+  $('dimensions').textContent=W?W+' × '+H+' пикс.':'';
+  overlay.replaceChildren();
+  boxes.forEach((r,index)=>{
+    const el=document.createElement('div');
+    el.className='box'+(index===active?' active':'');
+    el.dataset.index=index;
+    const w=(r.r-r.l)*s,h=(r.b-r.t)*s;
+    position(el,x+s*r.l,y+s*r.t,w,h);
+    if(index===active) for(const dir of ['nw','n','ne','e','se','s','sw','w']){
+      if((w<38 && ['n','s'].includes(dir))||(h<38 && ['w','e'].includes(dir))) continue;
+      const grip=document.createElement('i');
+      grip.dataset.dir=dir;
+      grip.style.left=dir.includes('w')?'0':dir.includes('e')?'100%':'50%';
+      grip.style.top=dir.includes('n')?'0':dir.includes('s')?'100%':'50%';
+      grip.style.cursor=dir+'-resize';
+      el.append(grip);
+    }
+    if($('sizes').checked){
+      const width=r.r-r.l,height=r.b-r.t;
+      const left=x+s*r.l,top=y+s*r.t;
+      const size=document.createElement('span'), percent=document.createElement('span');
+      size.className=percent.className='measure';
+      size.textContent=width+' × '+height+' пикс.';
+      percent.textContent=(100*width*height/(W*H)).toFixed(2).replace('.',',')+' %';
+      // Подписи остаются одного размера при любом масштабе.
+      const above=top>=31;
+      size.style.top=(above?-30:h+10)+'px';
+      size.style.left=clamp(0,5-left,stage.clientWidth-left-126)+'px';
+      if(left+w+84<=stage.clientWidth){
+        percent.style.left=(w+12)+'px';
+        percent.style.top=Math.max(0,4-top)+'px';
+      }else{
+        percent.style.right=Math.max(0,left+w-stage.clientWidth+6)+'px';
+        percent.style.top=(above?-30:h+10)+(w<205?(above?-21:21):0)+'px';
+      }
+      el.append(size,percent);
+    }
+    overlay.append(el);
+  });
+}
+function fitScale(){return Math.min((stage.clientWidth-32)/W,Math.max(1,stage.clientHeight-156)/H)}
+function fit(){
+  if(!W||drag)return;
+  autoFit=true;
+  s=fitScale();
+  x=(stage.clientWidth-W*s)/2;
+  y=(stage.clientHeight-H*s)/2;
+  render();
+}
+function limitPan(){
+  const a=Math.min(40,W*s/2),b=Math.min(40,H*s/2);
+  x=clamp(x,a-W*s,stage.clientWidth-a);
+  y=clamp(y,b-H*s,stage.clientHeight-b);
+}
+function zoomTo(value,cx=stage.clientWidth/2,cy=stage.clientHeight/2){
+  if(!W||drag)return;
+  autoFit=false;
+  const next=clamp(value,Math.min(.1,fitScale()),Math.max(32,fitScale()));
+  x=cx-(cx-x)*next/s;
+  y=cy-(cy-y)*next/s;
+  s=next;
+  limitPan();
+  render();
+}
+function point(e){
+  const bounds=stage.getBoundingClientRect();
+  const u=e.clientX-bounds.left,v=e.clientY-bounds.top;
+  return {u,v,a:clamp(Math.round((u-x)/s),0,W),b:clamp(Math.round((v-y)/s),0,H)};
+}
+function snapshot(){return {boxes:boxes.slice(),active}}
+function save(state){
+  historyStack.push(state);
+  if(historyStack.length>100)historyStack.shift();
+}
+function restore(state){boxes=state.boxes;active=state.active}
+function cancel(){
+  if(!drag)return;
+  restore(drag.before);
+  x=drag.x;y=drag.y;autoFit=drag.autoFit;
+  drag=null;
+  render();
+}
+stage.onpointerdown=e=>{
+  if(!W||drag||e.button>1)return;
+  const p=point(e),before=snapshot();
+  const target=e.target.closest('.box');
+  const dir=e.target.dataset.dir;
+  let kind;
+  if(pan||space||e.button===1||e.buttons===4)kind='pan';
+  else if(target&&!e.shiftKey){
+    active=Number(target.dataset.index);
+    kind=dir?'resize':'move';
+  }else{
+    if(p.u<x||p.v<y||p.u>x+W*s||p.v>y+H*s){kind='pan'}else{
+    kind='draw';
+    active=boxes.length;
+    boxes.push({l:p.a,r:p.a,t:p.b,b:p.b});}
+  }
+  document.activeElement?.blur();
+  e.preventDefault();
+  stage.setPointerCapture(e.pointerId);
+  drag={id:e.pointerId,kind,dir,p,x,y,autoFit,before,rect:boxes[active]};
+  render();
+};
+function update(e){
+  if(!drag||drag.id!==e.pointerId)return;
+  const q=point(e),{p,kind,dir,rect}=drag;
+  if(kind==='pan'){
+    autoFit=false;
+    x=drag.x+q.u-p.u;y=drag.y+q.v-p.v;
+    limitPan();
+  }else if(kind==='move'){
+    const dx=clamp(Math.round((q.u-p.u)/s),-rect.l,W-rect.r);
+    const dy=clamp(Math.round((q.v-p.v)/s),-rect.t,H-rect.b);
+    boxes[active]={l:rect.l+dx,r:rect.r+dx,t:rect.t+dy,b:rect.b+dy};
+  }else if(kind==='resize'){
+    const r={...rect};
+    const dx=Math.round((q.u-p.u)/s),dy=Math.round((q.v-p.v)/s);
+    if(dir.includes('w'))r.l=clamp(rect.l+dx,0,r.r-1);
+    if(dir.includes('e'))r.r=clamp(rect.r+dx,r.l+1,W);
+    if(dir.includes('n'))r.t=clamp(rect.t+dy,0,r.b-1);
+    if(dir.includes('s'))r.b=clamp(rect.b+dy,r.t+1,H);
+    boxes[active]=r;
+  }else{
+    boxes[active]={l:Math.min(p.a,q.a),r:Math.max(p.a,q.a),t:Math.min(p.b,q.b),b:Math.max(p.b,q.b)};
+  }
+  render();
+}
+stage.onpointermove=update;
+stage.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  update(e);
+  const r=boxes[active];
+  if(drag.kind==='draw'&&(r.l===r.r||r.t===r.b)){
+    boxes.pop();active=-1;
+  }else if(JSON.stringify(boxes)!==JSON.stringify(drag.before.boxes))save(drag.before);
+  drag=null;
+  render();
+};
+stage.onlostpointercapture=stage.onpointercancel=e=>{if(drag?.id===e.pointerId)cancel()};
+stage.onwheel=e=>{
+  if(!W)return;
+  e.preventDefault();
+  const p=point(e);
+  zoomTo(s*Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-250,250)*.002),p.u,p.v);
+};
+$('zoom').onclick=()=>zoomTo(1);
+$('fit').onclick=fit;
+function undo(){if(!drag&&historyStack.length){restore(historyStack.pop());render()}}
+function removeSelected(){if(!drag&&active>=0){save(snapshot());boxes.splice(active,1);active=-1;render()}}
+function clearAll(){if(!drag&&boxes.length){save(snapshot());boxes=[];active=-1;render()}}
+$('smooth').onchange=()=>{
+  photo.style.imageRendering=$('smooth').checked?'auto':'pixelated';
+};
+$('sizes').onchange=render;
+window.onkeydown=e=>{
+  if(e.code==='Space'&&e.target.matches?.('input[type=checkbox]'))return;
+  if(!W)return;
+  if(e.code==='Escape')cancel();
+  if(e.code==='KeyH'&&!e.ctrlKey&&!e.metaKey&&!drag){pan=!pan;render()}
+  if(e.code==='Space'){e.preventDefault();if(!space){space=true;render()}}
+  if(e.code==='Delete')e.shiftKey?clearAll():removeSelected();
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();undo()}
+};
+window.onkeyup=e=>{if(e.code==='Space'){space=false;render()}};
+window.onblur=()=>{space=false;cancel();render()};
+new ResizeObserver(()=>{if(W&&!drag){if(autoFit)fit();else{limitPan();render()}}}).observe(stage);
+
+async function load(file){
+  if(!file)return;
+  const id=++request,url=URL.createObjectURL(file),img=new Image();
+  img.src=url;
+  try{
+    await img.decode();
+    if(!img.naturalWidth||!img.naturalHeight)throw Error();
+  }catch{
+    URL.revokeObjectURL(url);
+    if(id===request)alert('Не удалось открыть изображение. Выберите другой файл.');
+    return;
+  }
+  if(id!==request){URL.revokeObjectURL(url);return}
+  cancel();
+  if(photo.src)URL.revokeObjectURL(photo.src);
+  photo.src=url;photo.hidden=false;
+  W=img.naturalWidth;H=img.naturalHeight;
+  stage.classList.remove('empty');
+  boxes=[];active=-1;historyStack=[];pan=false;
+  fit();
+}
+$('openFile').onclick=()=>$('file').click();
+stage.onclick=()=>{if(!W)$('file').click()};
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+window.addEventListener('paste',e=>{
+  const data=e.clipboardData;
+  if(!data)return;
+  const image=Array.from(data.files).find(file=>file.type.startsWith('image/'))
+    || Array.from(data.items).find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile();
+  if(!image)return;
+  e.preventDefault();
+  load(image);
+});
+window.ondragover=e=>e.preventDefault();
+window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+render();
+</script>
+</html>
+
+
