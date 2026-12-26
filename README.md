@@ -23,3 +23,7 @@ TextFrame находит текстовые блоки на изображени
 
 Лицензия ONNX Runtime — [runtime/LICENSE.txt](runtime/LICENSE.txt).
 
+
+## Лицензия
+
+Код TextFrame распространяется на условиях [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Лицензии сторонних компонентов приведены в [NOTICES.txt](NOTICES.txt) и [runtime/LICENSE.txt](runtime/LICENSE.txt).
