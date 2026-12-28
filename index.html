@@ -9,11 +9,69 @@
 </head>
 <body>
   <main id="stage" class="empty">
-    <div id="hint">
-      <strong>Нажмите на холст, чтобы выбрать изображение</strong>
-      Перетащите файл сюда или вставьте изображение из буфера обмена <kbd>Ctrl+V</kbd>
-    </div>
+    <div id="dropHint">Нажмите на холст, перетащите изображение или вставьте его из буфера обмена <kbd>Ctrl + V</kbd></div>
+    <section id="hint" role="dialog" aria-labelledby="brand" aria-describedby="purpose">
+      <button id="dismiss" aria-label="Закрыть приветствие" title="Закрыть (Esc)">×</button>
+      <div id="brand">TextFrame</div>
+      <h1 id="purpose">Вычисляет, какой процент картинки занимает текст</h1>
+      <ul>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="3" width="15" height="14" rx="2"/>
+            <path d="M3 7v12a2 2 0 0 0 2 2h12M6 14l4-4 3 3 3-3 5 5"/>
+            <circle cx="16" cy="7" r="1"/>
+          </svg>
+          Обрабатывает множество изображений одновременно
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="14" r="8"/>
+            <path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-4"/>
+          </svg>
+          Вычисления за секунду
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M9 15l1-4 9-9 3 3-9 9-4 1Zm8-11 3 3"/>
+          </svg>
+          Ручное редактирование
+        </li>
+      </ul>
+      <button id="choose">Выбрать изображение</button>
+      <p>Перетащите файлы сюда или нажмите Ctrl + V</p>
+      <button id="example">Попробовать на примере</button>
+    </section>
+    <footer>
+      <a href="./lite.html">TextFrame Lite</a>
+      <a href="https://github.com/dilnok/textframe" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.behance.net/dilnok" target="_blank" rel="noopener">Об авторе</a>
+    </footer>
   </main>
+
+  <button id="help" aria-label="Справка" title="Справка">?</button>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <form method="dialog"><button aria-label="Закрыть справку">×</button></form>
+    <h2 id="guideTitle">Как пользоваться TextFrame</h2>
+    <p>Выберите файл, перетащите его на холст или вставьте скриншот. Поиск запустится автоматически. Чтобы сравнить макеты, добавьте ещё одну картинку и перетащите её за плашку с процентом.</p>
+    <p>Изображения обрабатываются на вашем устройстве.</p>
+    <h3>Как считается площадь</h3>
+    <p>В расчёт входит всё внутри рамок, включая пробелы. Пересечения учитываются один раз. Процент рядом с рамкой относится ко всей картинке. Общий итог показан под ней.</p>
+    <h3>Управление</h3>
+    <p>Протяните мышью, чтобы добавить рамку. Потяните за середину, чтобы её переместить, или за маркеры, чтобы поменять размер.</p>
+    <dl>
+      <dt>Ctrl / ⌘ + V</dt><dd>Вставить изображение</dd>
+      <dt>Колесо мыши</dt><dd>Изменить масштаб</dd>
+      <dt>Пробел + мышь</dt><dd>Переместить холст</dd>
+      <dt>H</dt><dd>Переключить панорамирование</dd>
+      <dt>Shift + мышь</dt><dd>Начать рамку внутри другой</dd>
+      <dt>Delete</dt><dd>Удалить выбранную рамку</dd>
+      <dt>Shift + Delete</dt><dd>Очистить рамки активной картинки</dd>
+      <dt>Ctrl / ⌘ + Z</dt><dd>Отменить изменение рамок</dd>
+      <dt>Esc</dt><dd>Прервать перетаскивание</dd>
+    </dl>
+    <h3>Нужно измерить пару надписей?</h3>
+    <p><a href="./lite.html" target="_blank" rel="noopener">TextFrame Lite</a> работает с одной картинкой и ручными рамками. Это один HTML-файл без модели поиска текста.</p>
+  </dialog>
 
   <input type="file" multiple id="file" accept="image/*" hidden>
 
@@ -42,6 +100,8 @@
   <script src="./runtime/wasm.js"></script>
   <script src="./js/detector.js"></script>
   <script src="./js/app.js"></script>
+  <script src="./js/welcome.js"></script>
 </body>
 </html>
+
 

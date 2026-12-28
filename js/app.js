@@ -279,6 +279,7 @@ function clearAll(){if(!drag&&boxes.length){save(snapshot());boxes=[];active=-1;
 $('smooth').onchange=render;
 $('sizes').onchange=render;
 window.onkeydown=e=>{
+  if($('guide').open||e.target.closest?.('#help'))return;
   if(e.code==='Space'&&e.target.matches?.('input[type=checkbox]'))return;
   if(!W)return;
   if(e.code==='Escape')cancel();
@@ -359,9 +360,10 @@ async function addFiles(files){
   if(failed)alert('Не удалось открыть файлов — '+failed);
 }
 $('openFile').onclick=()=>$('file').click();
-stage.onclick=()=>{if(!W)$('file').click()};
+
 $('file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 window.addEventListener('paste',e=>{
+  if($('guide').open)return;
   const files=Array.from(e.clipboardData?.files||[]).filter(f=>f.type.startsWith('image/'));
   if(files.length){e.preventDefault();addFiles(files)}
 });
